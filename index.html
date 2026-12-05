@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Gastos</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Gastos">
+<meta name="color-scheme" content="light dark">
+<style>
+:root{--bg:#f3f1ec;--card:#fff;--tx:#1d2420;--mut:#66706a;--ac:#1f6b4f;--acx:#fff;--bd:#d9d6cd;--bad:#a63b2a}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#171a18;--card:#222623;--tx:#eceee9;--mut:#9aa39d;--ac:#5fc29a;--acx:#10261c;--bd:#38403b;--bad:#e58a78}}
+*{box-sizing:border-box}
+html{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:17px/1.4 "Avenir Next",Avenir,"Segoe UI",sans-serif}
+main{max-width:480px;margin:0 auto;padding:18px 16px 40px}
+h1{font-size:26px;margin:4px 0 14px;font-weight:700}
+.foto{display:block;width:100%;padding:18px;border-radius:14px;background:var(--ac);color:var(--acx);text-align:center;font-weight:700;font-size:18px}
+.foto input{display:none}
+label{display:block;margin:14px 0 4px;color:var(--mut);font-size:14px}
+input[type=text],input[type=date],input[type=number],input[type=url]{width:100%;padding:12px;border:1px solid var(--bd);border-radius:10px;background:var(--card);color:var(--tx);font-size:17px}
+.quem{display:flex;gap:8px}
+.quem button{flex:1;padding:12px;border:1px solid var(--bd);border-radius:10px;background:var(--card);color:var(--tx);font-size:17px}
+.quem button.on{background:var(--ac);color:var(--acx);border-color:var(--ac);font-weight:700}
+.salvar{margin-top:20px;width:100%;padding:16px;border:0;border-radius:12px;background:var(--tx);color:var(--bg);font-size:18px;font-weight:700}
+#msg{margin-top:14px;min-height:24px}
+#msg.erro{color:var(--bad)}
+.alt{margin-top:8px;padding:10px 14px;border:1px solid var(--bd);border-radius:10px;background:var(--card);color:var(--tx);font-size:16px}
+details{margin-top:22px;color:var(--mut);font-size:14px}
+pre{white-space:pre-wrap;font-size:12px}
+.dica{color:var(--mut);font-size:13px;margin:4px 0 0}
+</style>
+</head>
+<body>
+<main>
+<h1>Registrar gasto</h1>
+
+<label class="foto">Tirar foto da nota
+<input id="foto" type="file" accept="image/*" capture="environment">
+</label>
+<div id="msg"></div>
+
+<label for="data">Data</label>
+<input id="data" type="date">
+<label for="loja">Loja</label>
+<input id="loja" type="text" autocomplete="off">
+<label for="valor">Valor (R$)</label>
+<input id="valor" type="number" step="0.01" inputmode="decimal">
+<label for="desc">Descrição</label>
+<input id="desc" type="text" autocomplete="off">
+<p class="dica">Dica: toque no microfone do teclado para ditar.</p>
+
+<label>Quem paga</label>
+<div class="quem">
+<button type="button" data-q="Meu" class="on">Meu</button>
+<button type="button" data-q="Pais">Pais</button>
+</div>
+
+<button class="salvar" id="salvar" type="button">Salvar gasto</button>
+<div id="acoes"></div>
+
+<details id="cfg">
+<summary>Configurar</summary>
+<label for="url">URL do app do Google (Apps Script)</label>
+<input id="url" type="url" placeholder="https://script.google.com/macros/s/.../exec">
+<details style="margin-top:14px"><summary>Texto lido da nota</summary><pre id="ocr"></pre></details>
+</details>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<script>
+var $ = function (id) { return document.getElementById(id); };
+var quem = "Meu";
+
+function aviso(t, erro) { var m = $("msg"); m.textContent = t; m.className = erro ? "erro" : ""; }
+function guardar(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+function ler(k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } }
+function hoje() {
+  var d = new Date(), p = function (n) { return String(n).padStart(2, "0"); };
+  return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
+}
+
+$("data").value = hoje();
+$("url").value = ler("urlGastos");
+if (!$("url").value) $("cfg").open = true;
+$("url").addEventListener("change", function () { guardar("urlGastos", $("url").value.trim()); });
+
+document.querySelectorAll(".quem button").forEach(function (b) {
+  b.addEventListener("click", function () {
+    quem = b.getAttribute("data-q");
+    document.querySelectorAll(".quem button").forEach(function (x) { x.classList.toggle("on", x === b); });
+  });
+});
+
+function num(s) { return parseFloat(s.replace(/\./g, "").replace(",", ".")); }
+
+function interpretar(texto) {
+  var linhas = texto.split("\n"), re = /\d{1,3}(?:\.\d{3})*,\d{2}/g, achados = [], todos = [];
+  linhas.forEach(function (l) {
+    var n = l.match(re);
+    if (!n) return;
+    n.forEach(function (x) { todos.push(num(x)); });
+    if (/total|a pagar|valor pago/i.test(l) && !/subtotal/i.test(l)) {
+      n.forEach(function (x) { achados.push(num(x)); });
+    }
+  });
+  var lista = achados.length ? achados : todos;
+  var valor = lista.length ? Math.max.apply(null, lista) : "";
+  var dm = texto.match(/(\d{2})\/(\d{2})\/(\d{4})/);
+  var data = dm ? dm[3] + "-" + dm[2] + "-" + dm[1] : "";
+  var loja = "";
+  for (var i = 0; i < linhas.length; i++) {
+    if (/[A-Za-zÀ-ú]{4,}/.test(linhas[i])) { loja = linhas[i].trim(); break; }
+  }
+  return { valor: valor, data: data, loja: loja };
+}
+
+$("foto").addEventListener("change", function (e) {
+  var f = e.target.files[0];
+  if (!f) return;
+  aviso("Lendo a nota… pode levar até 30 segundos.");
+  Tesseract.recognize(f, "por").then(function (r) {
+    var texto = r.data.text;
+    $("ocr").textContent = texto;
+    var d = interpretar(texto);
+    if (d.valor !== "") $("valor").value = d.valor.toFixed(2);
+    if (d.data) $("data").value = d.data;
+    if (d.loja) $("loja").value = d.loja;
+    aviso(d.valor !== "" ? "Confira os dados e toque em Salvar." : "Não achei o total. Digite o valor.", d.valor === "");
+  }).catch(function () {
+    aviso("Não consegui ler a foto. Digite os dados.", true);
+  });
+});
+
+function enviar(forcar) {
+  var url = $("url").value.trim();
+  if (!url) { aviso("Cole o URL do app do Google em Configurar.", true); $("cfg").open = true; return; }
+  var valor = parseFloat($("valor").value);
+  if (!(valor > 0)) { aviso("Digite um valor maior que zero.", true); return; }
+  if (!$("loja").value.trim()) { aviso("Digite a loja.", true); return; }
+  $("acoes").innerHTML = "";
+  aviso("Salvando…");
+  fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify({
+      data: $("data").value, loja: $("loja").value.trim(), valor: valor,
+      descricao: $("desc").value.trim(), quem: quem, forcar: !!forcar
+    })
+  }).then(function (r) { return r.json(); }).then(function (j) {
+    if (j.status === "ok") {
+      aviso("Gasto salvo.");
+      $("loja").value = ""; $("valor").value = ""; $("desc").value = ""; $("ocr").textContent = "";
+      $("data").value = hoje();
+    } else if (j.status === "duplicado") {
+      aviso("Já existe um gasto com mesma data, loja e valor.", true);
+      var b = document.createElement("button");
+      b.className = "alt"; b.textContent = "Salvar mesmo assim";
+      b.addEventListener("click", function () { enviar(true); });
+      $("acoes").appendChild(b);
+    } else { aviso("Resposta inesperada do Google.", true); }
+  }).catch(function () {
+    aviso("Não consegui salvar. Confira o URL e a internet.", true);
+  });
+}
+$("salvar").addEventListener("click", function () { enviar(false); });
+</script>
+</body>
+</html>
