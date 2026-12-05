@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Gastos</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Gastos">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#0f0f0f">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&display=swap">
+<style>
+:root{--k:#0f0f0f;--k2:#1b1b1b;--p:#f7dcc8;--p2:#fff3ea;--o:#e4491f;--t:#46c7b8;--g:#f5a623;--bad:#b3261e}
+*{box-sizing:border-box}
+html{background:var(--k);padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{margin:0;color:var(--p);font:16px/1.4 "Avenir Next",Avenir,"Segoe UI",sans-serif}
+main{max-width:480px;margin:0 auto;padding:14px 14px 44px}
+header{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+header img{height:84px;width:auto}
+h1{margin:0;font:34px/1 "Alfa Slab One",Georgia,serif;letter-spacing:1px;color:var(--p);text-shadow:3px 3px 0 var(--o)}
+header p{margin:4px 0 0;color:var(--t);font-size:13px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+.stat{background:var(--k2);border:2px solid var(--p);border-radius:10px;padding:8px 6px;text-align:center}
+.stat b{display:block;font-size:15px;color:var(--g)}
+.stat span{font-size:11px;color:var(--p)}
+.card{background:var(--p);color:var(--k);border:3px solid #000;border-radius:14px;padding:16px;box-shadow:6px 6px 0 var(--o)}
+label.l{display:block;margin:12px 0 4px;font-size:13px;font-weight:700}
+.foto{display:block;padding:14px;border:3px solid #000;border-radius:12px;background:var(--t);text-align:center;font-weight:800;font-size:17px;box-shadow:3px 3px 0 #000;margin:12px 0 4px}
+.foto input{display:none}
+input[type=text],input[type=date],input[type=number],input[type=url],select{width:100%;padding:11px;border:2px solid #000;border-radius:10px;background:var(--p2);color:var(--k);font-size:17px}
+.tg{display:flex;flex-wrap:wrap;gap:6px}
+.tg button{padding:8px 15px;border:2px solid #000;border-radius:999px;background:var(--p2);color:var(--k);font-size:15px;font-weight:700}
+.tg[data-k=tipo] button.on{background:var(--o)}
+.tg[data-k=quem] button.on{background:var(--t)}
+.tg[data-k=pag] button.on,.tg[data-k=div] button.on{background:var(--g)}
+.hide{display:none}
+.salvar{margin-top:18px;width:100%;padding:15px;border:3px solid #000;border-radius:12px;background:var(--o);color:#000;font:22px "Alfa Slab One",Georgia,serif;letter-spacing:1px;box-shadow:4px 4px 0 #000}
+.salvar:active{transform:translate(3px,3px);box-shadow:1px 1px 0 #000}
+#msg{margin-top:12px;min-height:22px;font-weight:700}
+#msg.erro{color:var(--bad)}
+.alt{margin-top:8px;padding:10px 14px;border:2px solid #000;border-radius:10px;background:var(--g);color:#000;font-weight:700;font-size:16px}
+details{margin-top:18px;color:var(--p);font-size:14px}
+details .l{color:var(--p)}
+pre{white-space:pre-wrap;font-size:12px}
+.dica{margin:4px 0 0;font-size:12px;opacity:.75}
+</style>
+</head>
+<body>
+<main>
+<header>
+<img src="panther.png" alt="">
+<div><h1>GASTOS</h1><p>Controle do cartão</p></div>
+</header>
+
+<section class="stats">
+<div class="stat"><b id="sFat">–</b><span>Fatura</span></div>
+<div class="stat"><b id="sJul">–</b><span>Júlia deve</span></div>
+<div class="stat"><b id="sGas">–</b><span>Gasolina</span></div>
+</section>
+
+<section class="card">
+<label class="l" style="margin-top:0">Tipo da compra</label>
+<div class="tg" data-k="tipo"><button type="button" data-v="Diário" class="on">Diário</button><button type="button" data-v="Parcelado">Parcelado</button></div>
+
+<label class="foto">📷 Tirar foto da nota<input id="foto" type="file" accept="image/*" capture="environment"></label>
+
+<label class="l" for="data">Data</label><input id="data" type="date">
+<label class="l" for="cat">Categoria</label>
+<input id="cat" type="text" list="cats" autocomplete="off" placeholder="Comida, Gasolina, Mercado…">
+<datalist id="cats"><option value="Comida"><option value="Mercado"><option value="Gasolina"><option value="Compra"><option value="Casa"><option value="Saúde"><option value="Lazer"><option value="Transporte"><option value="Carro"></datalist>
+<label class="l" for="desc">Descrição</label><input id="desc" type="text" autocomplete="off" placeholder="Posto Shell, barra de chocolate…">
+<p class="dica">Dica: toque no microfone do teclado para ditar.</p>
+<label class="l" for="valor" id="lValor">Valor (R$)</label><input id="valor" type="number" step="0.01" inputmode="decimal">
+<div id="boxParc" class="hide">
+<label class="l" for="parc">Parcelas</label>
+<select id="parc"></select>
+</div>
+
+<label class="l">Pagamento</label>
+<div class="tg" data-k="pag"><button type="button" data-v="Cartão" class="on">Cartão</button><button type="button" data-v="Pix">Pix</button></div>
+<label class="l">Quem</label>
+<div class="tg" data-k="quem"><button type="button" data-v="Meu" class="on">Meu</button><button type="button" data-v="Júlia">Júlia</button><button type="button" data-v="Pais">Pais</button></div>
+<div id="boxDiv" class="hide">
+<label class="l">Júlia deve</label>
+<div class="tg" data-k="div"><button type="button" data-v="Cheio" class="on">Valor cheio</button><button type="button" data-v="Dividir">Dividir (metade)</button></div>
+</div>
+
+<button class="salvar" id="salvar" type="button">SALVAR</button>
+<div id="msg"></div>
+<div id="acoes"></div>
+</section>
+
+<details id="cfg">
+<summary>Configurar</summary>
+<label class="l" for="url">URL do app do Google (Apps Script)</label>
+<input id="url" type="url" placeholder="https://script.google.com/macros/s/.../exec">
+<details style="margin-top:12px"><summary>Texto lido da nota</summary><pre id="ocr"></pre></details>
+</details>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<script>
+var URL_PADRAO = "https://script.google.com/macros/s/AKfycbxB7nUUufcYS8ChCQwPh5gEc8LPSxhzbRJmGAHbi1tICaDDmI8sFToQ6zuhA7Rusq95XA/exec";
+
+var $ = function (id) { return document.getElementById(id); };
+var S = { tipo: "Diário", pag: "Cartão", quem: "Meu", div: "Cheio" };
+var brl = function (n) { return Number(n).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }); };
+function aviso(t, erro) { var m = $("msg"); m.textContent = t; m.className = erro ? "erro" : ""; }
+function guardar(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+function ler(k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } }
+function hoje() {
+  var d = new Date(), p = function (n) { return String(n).padStart(2, "0"); };
+  return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
+}
+function urlApp() { return $("url").value.trim(); }
+
+$("data").value = hoje();
+for (var i = 2; i <= 24; i++) { var o = document.createElement("option"); o.value = i; o.textContent = i + "x"; $("parc").appendChild(o); }
+$("parc").value = 2;
+$("url").value = URL_PADRAO.indexOf("http") === 0 ? URL_PADRAO : ler("urlGastos");
+if (!urlApp()) $("cfg").open = true;
+$("url").addEventListener("change", function () { guardar("urlGastos", urlApp()); carregarResumo(); });
+
+function atualizar() {
+  $("boxParc").classList.toggle("hide", S.tipo !== "Parcelado");
+  $("boxDiv").classList.toggle("hide", S.quem !== "Júlia");
+  $("lValor").textContent = S.tipo === "Parcelado" ? "Valor TOTAL da compra (R$)" : "Valor (R$)";
+}
+document.querySelectorAll(".tg").forEach(function (g) {
+  g.querySelectorAll("button").forEach(function (b) {
+    b.addEventListener("click", function () {
+      S[g.getAttribute("data-k")] = b.getAttribute("data-v");
+      g.querySelectorAll("button").forEach(function (x) { x.classList.toggle("on", x === b); });
+      atualizar();
+    });
+  });
+});
+
+function carregarResumo() {
+  if (!urlApp()) return;
+  fetch(urlApp()).then(function (r) { return r.json(); }).then(function (j) {
+    $("sFat").textContent = brl(j.fatura);
+    $("sJul").textContent = brl(j.julia);
+    $("sGas").textContent = brl(j.gasolina);
+  }).catch(function () {});
+}
+carregarResumo();
+
+function num(s) { return parseFloat(s.replace(/\./g, "").replace(",", ".")); }
+function interpretar(texto) {
+  var linhas = texto.split("\n"), re = /\d{1,3}(?:\.\d{3})*,\d{2}/g, achados = [], todos = [];
+  linhas.forEach(function (l) {
+    var n = l.match(re);
+    if (!n) return;
+    n.forEach(function (x) { todos.push(num(x)); });
+    if (/total|a pagar|valor pago/i.test(l) && !/subtotal/i.test(l)) n.forEach(function (x) { achados.push(num(x)); });
+  });
+  var lista = achados.length ? achados : todos;
+  var valor = lista.length ? Math.max.apply(null, lista) : "";
+  var dm = texto.match(/(\d{2})\/(\d{2})\/(\d{4})/);
+  var loja = "";
+  for (var i = 0; i < linhas.length; i++) { if (/[A-Za-zÀ-ú]{4,}/.test(linhas[i])) { loja = linhas[i].trim(); break; } }
+  return { valor: valor, data: dm ? dm[3] + "-" + dm[2] + "-" + dm[1] : "", loja: loja };
+}
+$("foto").addEventListener("change", function (e) {
+  var f = e.target.files[0];
+  if (!f) return;
+  aviso("Lendo a nota… pode levar até 30 segundos.");
+  Tesseract.recognize(f, "por").then(function (r) {
+    $("ocr").textContent = r.data.text;
+    var d = interpretar(r.data.text);
+    if (d.valor !== "") $("valor").value = d.valor.toFixed(2);
+    if (d.data) $("data").value = d.data;
+    if (d.loja && !$("desc").value) $("desc").value = d.loja;
+    aviso(d.valor !== "" ? "Confira os dados e toque em Salvar." : "Não achei o total. Digite o valor.", d.valor === "");
+  }).catch(function () { aviso("Não consegui ler a foto. Digite os dados.", true); });
+});
+
+function enviar(forcar) {
+  if (!urlApp()) { aviso("Cole o URL do app do Google em Configurar.", true); $("cfg").open = true; return; }
+  var valor = parseFloat($("valor").value);
+  if (!(valor > 0)) { aviso("Digite um valor maior que zero.", true); return; }
+  if (!$("cat").value.trim()) { aviso("Digite a categoria.", true); return; }
+  $("acoes").innerHTML = "";
+  aviso("Salvando…");
+  fetch(urlApp(), {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify({
+      data: $("data").value, categoria: $("cat").value.trim(), descricao: $("desc").value.trim(),
+      valor: valor, tipo: S.tipo, parcelas: S.tipo === "Parcelado" ? Number($("parc").value) : 1,
+      pagamento: S.pag, quem: S.quem, divisao: S.quem === "Júlia" ? S.div : "", forcar: !!forcar
+    })
+  }).then(function (r) { return r.json(); }).then(function (j) {
+    if (j.status === "ok") {
+      aviso("Gasto salvo.");
+      $("cat").value = ""; $("desc").value = ""; $("valor").value = ""; $("ocr").textContent = "";
+      $("data").value = hoje();
+      carregarResumo();
+    } else if (j.status === "duplicado") {
+      aviso("Já existe um gasto igual (data, descrição e valor).", true);
+      var b = document.createElement("button");
+      b.className = "alt"; b.textContent = "Salvar mesmo assim";
+      b.addEventListener("click", function () { enviar(true); });
+      $("acoes").appendChild(b);
+    } else { aviso("Resposta inesperada do Google.", true); }
+  }).catch(function () { aviso("Não consegui salvar. Confira o URL e a internet.", true); });
+}
+$("salvar").addEventListener("click", function () { enviar(false); });
+atualizar();
+</script>
+</body>
+</html>
