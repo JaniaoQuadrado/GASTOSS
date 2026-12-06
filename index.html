@@ -44,6 +44,8 @@ input[type=text],input[type=date],input[type=number],input[type=url],select{widt
 details{margin-top:18px;color:var(--p);font-size:14px}
 details .l{color:var(--p)}
 pre{white-space:pre-wrap;font-size:12px}
+.fila{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px;padding:10px 12px;border:3px solid #000;border-radius:12px;background:var(--g);color:#000;font-weight:700;font-size:14px;box-shadow:3px 3px 0 var(--o)}
+.fila button{padding:7px 12px;border:2px solid #000;border-radius:999px;background:var(--p2);font-weight:800;font-size:13px}
 .dica{margin:4px 0 0;font-size:12px;opacity:.75}
 </style>
 </head>
@@ -59,6 +61,8 @@ pre{white-space:pre-wrap;font-size:12px}
 <div class="stat"><b id="sJul">–</b><span>Júlia deve</span></div>
 <div class="stat"><b id="sGas">–</b><span>Gasolina</span></div>
 </section>
+
+<div id="fila" class="fila hide"><span id="filaTxt"></span><button type="button" id="filaBtn">Enviar agora</button></div>
 
 <section class="card">
 <label class="l" style="margin-top:0">Tipo da compra</label>
@@ -138,12 +142,16 @@ document.querySelectorAll(".tg").forEach(function (g) {
   });
 });
 
+function mostrarResumo(j) {
+  $("sFat").textContent = brl(j.fatura);
+  $("sJul").textContent = brl(j.julia);
+  $("sGas").textContent = brl(j.gasolina);
+}
 function carregarResumo() {
-  if (!urlApp()) return;
+  try { var c = JSON.parse(ler("resumoCache") || "null"); if (c) mostrarResumo(c); } catch (e) {}
+  if (!urlApp() || !navigator.onLine) return;
   fetch(urlApp()).then(function (r) { return r.json(); }).then(function (j) {
-    $("sFat").textContent = brl(j.fatura);
-    $("sJul").textContent = brl(j.julia);
-    $("sGas").textContent = brl(j.gasolina);
+    mostrarResumo(j); guardar("resumoCache", JSON.stringify(j));
   }).catch(function () {});
 }
 carregarResumo();
@@ -167,6 +175,7 @@ function interpretar(texto) {
 $("foto").addEventListener("change", function (e) {
   var f = e.target.files[0];
   if (!f) return;
+  if (typeof Tesseract === "undefined") { aviso("A leitura da foto precisa de internet. Digite os dados.", true); return; }
   aviso("Lendo a nota… pode levar até 30 segundos.");
   Tesseract.recognize(f, "por").then(function (r) {
     $("ocr").textContent = r.data.text;
@@ -178,38 +187,90 @@ $("foto").addEventListener("change", function (e) {
   }).catch(function () { aviso("Não consegui ler a foto. Digite os dados.", true); });
 });
 
+var FILA_K = "filaGastos", enviando = false;
+function filaLer() { try { return JSON.parse(ler(FILA_K) || "[]"); } catch (e) { return []; } }
+function filaSalvar(f) { guardar(FILA_K, JSON.stringify(f)); filaMostrar(); }
+function filaMostrar() {
+  var n = filaLer().length;
+  $("fila").classList.toggle("hide", n === 0);
+  $("filaTxt").textContent = "⏳ " + n + (n === 1 ? " gasto guardado no celular" : " gastos guardados no celular");
+}
+function postar(corpo) {
+  var ctl = new AbortController(), t = setTimeout(function () { ctl.abort(); }, 20000);
+  return fetch(urlApp(), {
+    method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify(corpo), signal: ctl.signal
+  }).then(function (r) { clearTimeout(t); return r.json(); }, function (e) { clearTimeout(t); throw e; });
+}
+function enviarFila() {
+  if (enviando || !filaLer().length || !urlApp() || !navigator.onLine) return Promise.resolve();
+  enviando = true;
+  function proximo() {
+    var f = filaLer();
+    if (!f.length) { enviando = false; carregarResumo(); return; }
+    var item = f[0]; item.forcar = true;
+    return postar(item).then(function (j) {
+      if (j.status === "ok") { f.shift(); filaSalvar(f); return proximo(); }
+      enviando = false;
+    }).catch(function () { enviando = false; });
+  }
+  return proximo();
+}
+function limparForm() {
+  $("cat").value = ""; $("desc").value = ""; $("valor").value = ""; $("ocr").textContent = "";
+  $("data").value = hoje();
+}
+function guardarNaFila(entrada) {
+  entrada.forcar = true;
+  var f = filaLer(); f.push(entrada); filaSalvar(f);
+  aviso("Sem internet: gasto guardado no celular. Envio sozinho quando a conexão voltar.");
+  limparForm();
+}
 function enviar(forcar) {
   if (!urlApp()) { aviso("Cole o URL do app do Google em Configurar.", true); $("cfg").open = true; return; }
   var valor = parseFloat($("valor").value);
   if (!(valor > 0)) { aviso("Digite um valor maior que zero.", true); return; }
   if (!$("cat").value.trim()) { aviso("Digite a categoria.", true); return; }
   $("acoes").innerHTML = "";
+  var entrada = {
+    uid: Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
+    data: $("data").value, categoria: $("cat").value.trim(), descricao: $("desc").value.trim(),
+    valor: valor, tipo: S.tipo, parcelas: S.tipo === "Parcelado" ? Number($("parc").value) : 1,
+    pagamento: S.pag, quem: S.quem, divisao: S.quem === "Júlia" ? S.div : "", forcar: !!forcar
+  };
+  if (!navigator.onLine) { guardarNaFila(entrada); return; }
   aviso("Salvando…");
-  fetch(urlApp(), {
-    method: "POST",
-    headers: { "Content-Type": "text/plain;charset=utf-8" },
-    body: JSON.stringify({
-      data: $("data").value, categoria: $("cat").value.trim(), descricao: $("desc").value.trim(),
-      valor: valor, tipo: S.tipo, parcelas: S.tipo === "Parcelado" ? Number($("parc").value) : 1,
-      pagamento: S.pag, quem: S.quem, divisao: S.quem === "Júlia" ? S.div : "", forcar: !!forcar
-    })
-  }).then(function (r) { return r.json(); }).then(function (j) {
+  postar(entrada).then(function (j) {
     if (j.status === "ok") {
       aviso("Gasto salvo.");
-      $("cat").value = ""; $("desc").value = ""; $("valor").value = ""; $("ocr").textContent = "";
-      $("data").value = hoje();
+      limparForm();
       carregarResumo();
+      enviarFila();
     } else if (j.status === "duplicado") {
       aviso("Já existe um gasto igual (data, descrição e valor).", true);
       var b = document.createElement("button");
       b.className = "alt"; b.textContent = "Salvar mesmo assim";
       b.addEventListener("click", function () { enviar(true); });
       $("acoes").appendChild(b);
-    } else { aviso("Resposta inesperada do Google.", true); }
-  }).catch(function () { aviso("Não consegui salvar. Confira o URL e a internet.", true); });
+    } else { aviso("O Google respondeu com erro. Tente de novo.", true); }
+  }).catch(function () { guardarNaFila(entrada); });
 }
+$("filaBtn").addEventListener("click", function () {
+  aviso("Enviando…");
+  enviarFila().then(function () {
+    filaMostrar();
+    if (filaLer().length) aviso("Ainda sem conexão com o Google. Tente de novo mais tarde.", true);
+    else aviso("Tudo enviado.");
+  });
+});
+window.addEventListener("online", enviarFila);
+document.addEventListener("visibilitychange", function () { if (!document.hidden) { enviarFila(); carregarResumo(); } });
 $("salvar").addEventListener("click", function () { enviar(false); });
 atualizar();
+filaMostrar();
+enviarFila();
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(function () {});
+try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
 </script>
 </body>
 </html>
