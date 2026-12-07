@@ -46,10 +46,16 @@ details .l{color:var(--p)}
 pre{white-space:pre-wrap;font-size:12px}
 .fila{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px;padding:10px 12px;border:3px solid #000;border-radius:12px;background:var(--g);color:#000;font-weight:700;font-size:14px;box-shadow:3px 3px 0 var(--o)}
 .fila button{padding:7px 12px;border:2px solid #000;border-radius:999px;background:var(--p2);font-weight:800;font-size:13px}
+.pop{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:12px;right:12px;z-index:9;padding:12px 14px;border:3px solid #000;border-radius:12px;background:var(--o);color:#000;font-weight:800;font-size:15px;box-shadow:4px 4px 0 #000}
+.ult{margin-top:18px}
+.it{display:flex;align-items:center;gap:6px;padding:8px 0;border-bottom:1px solid #333;font-size:14px}
+.it span{flex:1}
+.it button{padding:5px 10px;border:2px solid var(--p);border-radius:999px;background:var(--k2);color:var(--p);font-size:12px;font-weight:700}
 .dica{margin:4px 0 0;font-size:12px;opacity:.75}
 </style>
 </head>
 <body>
+<div id="pop" class="pop hide"></div>
 <main>
 <header>
 <img src="panther.png" alt="">
@@ -57,7 +63,7 @@ pre{white-space:pre-wrap;font-size:12px}
 </header>
 
 <section class="stats">
-<div class="stat"><b id="sFat">–</b><span>Fatura</span></div>
+<div class="stat"><b id="sFat">–</b><span>Passar ao pai</span></div>
 <div class="stat"><b id="sJul">–</b><span>Júlia deve</span></div>
 <div class="stat"><b id="sGas">–</b><span>Gasolina</span></div>
 </section>
@@ -66,14 +72,14 @@ pre{white-space:pre-wrap;font-size:12px}
 
 <section class="card">
 <label class="l" style="margin-top:0">Tipo da compra</label>
-<div class="tg" data-k="tipo"><button type="button" data-v="Diário" class="on">Diário</button><button type="button" data-v="Parcelado">Parcelado</button></div>
+<div class="tg" data-k="tipo"><button type="button" data-v="Diário" class="on">Diário</button><button type="button" data-v="Parcelado">Parcelado</button><button type="button" data-v="Júlia pagou">Júlia pagou</button></div>
 
 <label class="foto">📷 Tirar foto da nota<input id="foto" type="file" accept="image/*" capture="environment"></label>
 
 <label class="l" for="data">Data</label><input id="data" type="date">
-<label class="l" for="cat">Categoria</label>
+<div id="boxCat"><label class="l" for="cat">Categoria</label>
 <input id="cat" type="text" list="cats" autocomplete="off" placeholder="Comida, Gasolina, Mercado…">
-<datalist id="cats"><option value="Comida"><option value="Mercado"><option value="Gasolina"><option value="Compra"><option value="Casa"><option value="Saúde"><option value="Lazer"><option value="Transporte"><option value="Carro"></datalist>
+<datalist id="cats"><option value="Comida"><option value="Mercado"><option value="Gasolina"><option value="Compra"><option value="Casa"><option value="Saúde"><option value="Lazer"><option value="Transporte"><option value="Carro"></datalist></div>
 <label class="l" for="desc">Descrição</label><input id="desc" type="text" autocomplete="off" placeholder="Posto Shell, barra de chocolate…">
 <p class="dica">Dica: toque no microfone do teclado para ditar.</p>
 <label class="l" for="valor" id="lValor">Valor (R$)</label><input id="valor" type="number" step="0.01" inputmode="decimal">
@@ -82,7 +88,7 @@ pre{white-space:pre-wrap;font-size:12px}
 <select id="parc"></select>
 </div>
 
-<label class="l">Pagamento</label>
+<div id="boxPQ"><label class="l">Pagamento</label>
 <div class="tg" data-k="pag"><button type="button" data-v="Cartão" class="on">Cartão</button><button type="button" data-v="Pix">Pix</button></div>
 <label class="l">Quem</label>
 <div class="tg" data-k="quem"><button type="button" data-v="Meu" class="on">Meu</button><button type="button" data-v="Júlia">Júlia</button><button type="button" data-v="Pais">Pais</button></div>
@@ -91,22 +97,28 @@ pre{white-space:pre-wrap;font-size:12px}
 <div class="tg" data-k="div"><button type="button" data-v="Cheio" class="on">Valor cheio</button><button type="button" data-v="Dividir">Dividir (metade)</button></div>
 </div>
 
+</div>
 <button class="salvar" id="salvar" type="button">SALVAR</button>
 <div id="msg"></div>
 <div id="acoes"></div>
 </section>
 
+<details class="ult" id="ult"><summary>Últimos lançamentos</summary><div id="ultLista"></div></details>
+
 <details id="cfg">
 <summary>Configurar</summary>
-<label class="l" for="url">URL do app do Google (Apps Script)</label>
+<label class="l" for="url">URL do app do Google (Apps Script). O normal é ficar no arquivo config.js.</label>
 <input id="url" type="url" placeholder="https://script.google.com/macros/s/.../exec">
 <details style="margin-top:12px"><summary>Texto lido da nota</summary><pre id="ocr"></pre></details>
 </details>
 </main>
 
+<script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
 <script>
-var URL_PADRAO = "https://script.google.com/macros/s/AKfycbxB7nUUufcYS8ChCQwPh5gEc8LPSxhzbRJmGAHbi1tICaDDmI8sFToQ6zuhA7Rusq95XA/exec";
+// O URL do Apps Script fica no arquivo config.js
+var URL_PADRAO = window.URL_GASTOS || "";
+var edicao = null, popT = null, avisou = false;
 
 var $ = function (id) { return document.getElementById(id); };
 var S = { tipo: "Diário", pag: "Cartão", quem: "Meu", div: "Cheio" };
@@ -128,9 +140,18 @@ if (!urlApp()) $("cfg").open = true;
 $("url").addEventListener("change", function () { guardar("urlGastos", urlApp()); carregarResumo(); });
 
 function atualizar() {
+  var pago = S.tipo === "Júlia pagou";
   $("boxParc").classList.toggle("hide", S.tipo !== "Parcelado");
   $("boxDiv").classList.toggle("hide", S.quem !== "Júlia");
-  $("lValor").textContent = S.tipo === "Parcelado" ? "Valor TOTAL da compra (R$)" : "Valor (R$)";
+  $("boxCat").classList.toggle("hide", pago);
+  $("boxPQ").classList.toggle("hide", pago);
+  $("lValor").textContent = pago ? "Quanto a Júlia pagou (R$)" : (S.tipo === "Parcelado" ? "Valor TOTAL da compra (R$)" : "Valor (R$)");
+}
+function marcarToggles() {
+  document.querySelectorAll(".tg").forEach(function (g) {
+    var v = S[g.getAttribute("data-k")];
+    g.querySelectorAll("button").forEach(function (x) { x.classList.toggle("on", x.getAttribute("data-v") === v); });
+  });
 }
 document.querySelectorAll(".tg").forEach(function (g) {
   g.querySelectorAll("button").forEach(function (b) {
@@ -143,15 +164,23 @@ document.querySelectorAll(".tg").forEach(function (g) {
 });
 
 function mostrarResumo(j) {
-  $("sFat").textContent = brl(j.fatura);
+  $("sFat").textContent = brl(j.passar);
   $("sJul").textContent = brl(j.julia);
   $("sGas").textContent = brl(j.gasolina);
+}
+function popup(msg) {
+  var p = $("pop"); p.textContent = msg; p.classList.remove("hide");
+  clearTimeout(popT); popT = setTimeout(function () { p.classList.add("hide"); }, 10000);
+}
+function msgAlerta(a) {
+  return "⚠️ " + a.categoria + ": " + brl(a.gasto) + " de " + brl(a.limite) + (a.nivel >= 100 ? " — limite atingido!" : " — já usou 80% do limite");
 }
 function carregarResumo() {
   try { var c = JSON.parse(ler("resumoCache") || "null"); if (c) mostrarResumo(c); } catch (e) {}
   if (!urlApp() || !navigator.onLine) return;
   fetch(urlApp()).then(function (r) { return r.json(); }).then(function (j) {
     mostrarResumo(j); guardar("resumoCache", JSON.stringify(j));
+    if (!avisou && j.alertas && j.alertas.length) { avisou = true; popup(j.alertas.map(msgAlerta).join("  ")); }
   }).catch(function () {});
 }
 carregarResumo();
@@ -218,7 +247,7 @@ function enviarFila() {
 }
 function limparForm() {
   $("cat").value = ""; $("desc").value = ""; $("valor").value = ""; $("ocr").textContent = "";
-  $("data").value = hoje();
+  $("data").value = hoje(); edicao = null; $("salvar").textContent = "SALVAR";
 }
 function guardarNaFila(entrada) {
   entrada.forcar = true;
@@ -227,34 +256,95 @@ function guardarNaFila(entrada) {
   limparForm();
 }
 function enviar(forcar) {
-  if (!urlApp()) { aviso("Cole o URL do app do Google em Configurar.", true); $("cfg").open = true; return; }
+  if (!urlApp()) { aviso("Crie o arquivo config.js com o URL do Google (veja Configurar).", true); $("cfg").open = true; return; }
+  var pago = S.tipo === "Júlia pagou";
   var valor = parseFloat($("valor").value);
   if (!(valor > 0)) { aviso("Digite um valor maior que zero.", true); return; }
-  if (!$("cat").value.trim()) { aviso("Digite a categoria.", true); return; }
+  if (!pago && !$("cat").value.trim()) { aviso("Digite a categoria.", true); return; }
   $("acoes").innerHTML = "";
   var entrada = {
     uid: Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
-    data: $("data").value, categoria: $("cat").value.trim(), descricao: $("desc").value.trim(),
+    data: $("data").value, categoria: pago ? "Pagamento" : $("cat").value.trim(),
+    descricao: $("desc").value.trim() || (pago ? "Pagamento da Júlia" : ""),
     valor: valor, tipo: S.tipo, parcelas: S.tipo === "Parcelado" ? Number($("parc").value) : 1,
-    pagamento: S.pag, quem: S.quem, divisao: S.quem === "Júlia" ? S.div : "", forcar: !!forcar
+    pagamento: pago ? "Recebido" : S.pag, quem: pago ? "Júlia" : S.quem,
+    divisao: (!pago && S.quem === "Júlia") ? S.div : "", forcar: !!forcar
   };
+  if (edicao) {
+    if (!navigator.onLine) { aviso("Para editar, precisa de internet.", true); return; }
+    entrada.acao = "editar"; entrada.linha = edicao.linha;
+    entrada.antigo = { data: edicao.data, descricao: edicao.descricao, valor: edicao.valor };
+    aviso("Atualizando…");
+    postar(entrada).then(function (j) {
+      if (j.status === "ok") { aviso("Lançamento atualizado."); limparForm(); carregarResumo(); carregarUltimos(); }
+      else aviso(j.status === "mudou" ? "Esse lançamento mudou na planilha. Abra a lista de novo." : "Erro ao atualizar.", true);
+    }).catch(function () { aviso("Não consegui atualizar. Confira a internet.", true); });
+    return;
+  }
   if (!navigator.onLine) { guardarNaFila(entrada); return; }
   aviso("Salvando…");
   postar(entrada).then(function (j) {
     if (j.status === "ok") {
-      aviso("Gasto salvo.");
-      limparForm();
-      carregarResumo();
-      enviarFila();
+      aviso(j.fonte === "padrao" ? "Gasto salvo, mas o dólar do dia não veio (usei " + j.dolar + ")." : "Gasto salvo.");
+      limparForm(); carregarResumo(); enviarFila();
+      if (j.alerta) popup(msgAlerta(j.alerta));
+      if ($("ult").open) carregarUltimos();
     } else if (j.status === "duplicado") {
       aviso("Já existe um gasto igual (data, descrição e valor).", true);
       var b = document.createElement("button");
       b.className = "alt"; b.textContent = "Salvar mesmo assim";
       b.addEventListener("click", function () { enviar(true); });
       $("acoes").appendChild(b);
-    } else { aviso("O Google respondeu com erro. Tente de novo.", true); }
+    } else { aviso(j.motivo === "planilha cheia" ? "A planilha está cheia." : "O Google respondeu com erro. Tente de novo.", true); }
   }).catch(function () { guardarNaFila(entrada); });
 }
+
+// ---- últimos lançamentos ----
+function mk(tag, texto, fn) {
+  var e = document.createElement(tag); if (texto) e.textContent = texto;
+  if (fn) e.addEventListener("click", fn); return e;
+}
+function resumoItem(it) {
+  var p = (it.data || "").split("-");
+  return (p[2] ? p[2] + "/" + p[1] : "") + " · " + it.categoria + (it.descricao ? " · " + it.descricao : "") +
+    " — " + brl(it.valor) + (it.parcelas > 1 ? " (" + it.parcelas + "x)" : "") + " · " + it.quem;
+}
+function carregarUltimos() {
+  var box = $("ultLista"); box.textContent = "";
+  filaLer().forEach(function (it, i) {
+    var d = mk("div"); d.className = "it"; d.appendChild(mk("span", "⏳ " + resumoItem(it) + " (na fila)"));
+    d.appendChild(mk("button", "Descartar", function () { var f = filaLer(); f.splice(i, 1); filaSalvar(f); carregarUltimos(); }));
+    box.appendChild(d);
+  });
+  if (!urlApp() || !navigator.onLine) { if (!box.children.length) box.textContent = "Sem internet."; return; }
+  fetch(urlApp() + "?acao=ultimos").then(function (r) { return r.json(); }).then(function (j) {
+    j.itens.forEach(function (it) {
+      var d = mk("div"); d.className = "it"; d.appendChild(mk("span", resumoItem(it)));
+      d.appendChild(mk("button", "Editar", function () { editar(it); }));
+      var b = mk("button", "Apagar", function () {
+        if (b.getAttribute("data-c") !== "1") { b.setAttribute("data-c", "1"); b.textContent = "Confirmar?"; return; }
+        postar({ acao: "apagar", linha: it.linha, antigo: { data: it.data, descricao: it.descricao, valor: it.valor } })
+          .then(function (r) { aviso(r.status === "ok" ? "Lançamento apagado." : "Esse lançamento mudou. Abra a lista de novo.", r.status !== "ok"); carregarUltimos(); carregarResumo(); })
+          .catch(function () { aviso("Não consegui apagar. Confira a internet.", true); });
+      });
+      d.appendChild(b); box.appendChild(d);
+    });
+    if (!box.children.length) box.textContent = "Nenhum lançamento ainda.";
+  }).catch(function () { box.appendChild(mk("div", "Não consegui carregar a lista.")); });
+}
+function editar(it) {
+  edicao = it;
+  S.tipo = it.tipo || "Diário"; S.pag = it.pagamento || "Cartão"; S.quem = it.quem || "Meu"; S.div = it.divisao || "Cheio";
+  marcarToggles(); atualizar();
+  $("data").value = it.data; $("cat").value = it.categoria === "Pagamento" ? "" : it.categoria; $("desc").value = it.descricao || "";
+  $("valor").value = it.valor; if (it.parcelas > 1) $("parc").value = it.parcelas;
+  $("salvar").textContent = "ATUALIZAR";
+  aviso("Editando um lançamento. Toque em Atualizar para salvar.");
+  var b = mk("button", "Cancelar edição", function () { limparForm(); $("acoes").innerHTML = ""; aviso(""); });
+  b.className = "alt"; $("acoes").innerHTML = ""; $("acoes").appendChild(b);
+  window.scrollTo(0, 0);
+}
+$("ult").addEventListener("toggle", function () { if ($("ult").open) carregarUltimos(); });
 $("filaBtn").addEventListener("click", function () {
   aviso("Enviando…");
   enviarFila().then(function () {
