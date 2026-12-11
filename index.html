@@ -94,7 +94,11 @@ pre{white-space:pre-wrap;font-size:12px}
 <div class="tg" data-k="quem"><button type="button" data-v="Meu" class="on">Meu</button><button type="button" data-v="Júlia">Júlia</button><button type="button" data-v="Pais">Pais</button></div>
 <div id="boxDiv" class="hide">
 <label class="l">Júlia deve</label>
-<div class="tg" data-k="div"><button type="button" data-v="Cheio" class="on">Valor cheio</button><button type="button" data-v="Dividir">Dividir (metade)</button></div>
+<div class="tg" data-k="div"><button type="button" data-v="Cheio" class="on">Valor cheio</button><button type="button" data-v="Dividir">Dividir (metade)</button><button type="button" data-v="Valor">Digitar o valor</button></div>
+<div id="boxVJ" class="hide">
+<label class="l" for="vj">Quanto a Júlia deve (R$)</label><input id="vj" type="number" step="0.01" inputmode="decimal">
+<p class="dica">O app lança duas linhas: a sua parte (Meu) e a dela (Júlia). O cartão continua com o valor total.</p>
+</div>
 </div>
 
 </div>
@@ -143,6 +147,7 @@ function atualizar() {
   var pago = S.tipo === "Júlia pagou";
   $("boxParc").classList.toggle("hide", S.tipo !== "Parcelado");
   $("boxDiv").classList.toggle("hide", S.quem !== "Júlia");
+  $("boxVJ").classList.toggle("hide", !(S.quem === "Júlia" && S.div === "Valor" && !pago));
   $("boxCat").classList.toggle("hide", pago);
   $("boxPQ").classList.toggle("hide", pago);
   $("lValor").textContent = pago ? "Quanto a Júlia pagou (R$)" : (S.tipo === "Parcelado" ? "Valor TOTAL da compra (R$)" : "Valor (R$)");
@@ -246,12 +251,13 @@ function enviarFila() {
   return proximo();
 }
 function limparForm() {
-  $("cat").value = ""; $("desc").value = ""; $("valor").value = ""; $("ocr").textContent = "";
+  $("cat").value = ""; $("desc").value = ""; $("valor").value = ""; $("vj").value = ""; $("ocr").textContent = "";
   $("data").value = hoje(); edicao = null; $("salvar").textContent = "SALVAR";
 }
 function guardarNaFila(entrada) {
-  entrada.forcar = true;
-  var f = filaLer(); f.push(entrada); filaSalvar(f);
+  var lista = Array.isArray(entrada) ? entrada : [entrada], f = filaLer();
+  lista.forEach(function (e) { e.forcar = true; f.push(e); });
+  filaSalvar(f);
   aviso("Sem internet: gasto guardado no celular. Envio sozinho quando a conexão voltar.");
   limparForm();
 }
@@ -262,14 +268,32 @@ function enviar(forcar) {
   if (!(valor > 0)) { aviso("Digite um valor maior que zero.", true); return; }
   if (!pago && !$("cat").value.trim()) { aviso("Digite a categoria.", true); return; }
   $("acoes").innerHTML = "";
-  var entrada = {
-    uid: Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
-    data: $("data").value, categoria: pago ? "Pagamento" : $("cat").value.trim(),
-    descricao: $("desc").value.trim() || (pago ? "Pagamento da Júlia" : ""),
-    valor: valor, tipo: S.tipo, parcelas: S.tipo === "Parcelado" ? Number($("parc").value) : 1,
-    pagamento: pago ? "Recebido" : S.pag, quem: pago ? "Júlia" : S.quem,
-    divisao: (!pago && S.quem === "Júlia") ? S.div : "", forcar: !!forcar
-  };
+  function nova(extra) {
+    var e = {
+      uid: Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
+      data: $("data").value, categoria: pago ? "Pagamento" : $("cat").value.trim(),
+      descricao: $("desc").value.trim() || (pago ? "Pagamento da Júlia" : ""),
+      valor: valor, tipo: S.tipo, parcelas: S.tipo === "Parcelado" ? Number($("parc").value) : 1,
+      pagamento: pago ? "Recebido" : S.pag, quem: pago ? "Júlia" : S.quem,
+      divisao: (!pago && S.quem === "Júlia") ? S.div : "", forcar: !!forcar
+    };
+    for (var k in extra) e[k] = extra[k];
+    return e;
+  }
+  var entrada = nova({}), entradas = [entrada];
+  if (!pago && S.quem === "Júlia" && S.div === "Valor") {
+    var vj = parseFloat($("vj").value);
+    if (!(vj > 0)) { aviso("Digite quanto a Júlia deve.", true); return; }
+    if (vj > valor) { aviso("O valor da Júlia não pode ser maior que o total da compra.", true); return; }
+    if (edicao) { aviso("Para editar, use Valor cheio ou Dividir.", true); return; }
+    var meu = Math.round((valor - vj) * 100) / 100;
+    if (meu > 0) {
+      entradas = [nova({ valor: meu, quem: "Meu", divisao: "" }), nova({ valor: vj, quem: "Júlia", divisao: "Cheio", forcar: true })];
+    } else {
+      entradas = [nova({ valor: vj, divisao: "Cheio" })];
+    }
+    entrada = entradas[0];
+  }
   if (edicao) {
     if (!navigator.onLine) { aviso("Para editar, precisa de internet.", true); return; }
     entrada.acao = "editar"; entrada.linha = edicao.linha;
@@ -281,9 +305,12 @@ function enviar(forcar) {
     }).catch(function () { aviso("Não consegui atualizar. Confira a internet.", true); });
     return;
   }
-  if (!navigator.onLine) { guardarNaFila(entrada); return; }
+  if (!navigator.onLine) { guardarNaFila(entradas); return; }
   aviso("Salvando…");
-  postar(entrada).then(function (j) {
+  postar(entradas[0]).then(function (j0) {
+    if (j0.status !== "ok" || entradas.length < 2) return j0;
+    return postar(entradas[1]).then(function (j1) { return j1.status === "ok" ? j0 : j1; }, function () { guardarNaFila([entradas[1]]); return j0; });
+  }).then(function (j) {
     if (j.status === "ok") {
       aviso(j.fonte === "padrao" ? "Gasto salvo, mas o dólar do dia não veio (usei " + j.dolar + ")." : "Gasto salvo.");
       limparForm(); carregarResumo(); enviarFila();
@@ -296,7 +323,7 @@ function enviar(forcar) {
       b.addEventListener("click", function () { enviar(true); });
       $("acoes").appendChild(b);
     } else { aviso(j.motivo === "planilha cheia" ? "A planilha está cheia." : "O Google respondeu com erro. Tente de novo.", true); }
-  }).catch(function () { guardarNaFila(entrada); });
+  }).catch(function () { guardarNaFila(entradas); });
 }
 
 // ---- últimos lançamentos ----

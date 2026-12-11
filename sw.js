@@ -1,5 +1,5 @@
 // Guarda o app no celular para abrir sem internet.
-var V = "gastos-v1";
+var V = "gastos-v2";
 var BASE = ["./", "index.html", "panther.png", "apple-touch-icon.png"];
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(V).then(function (c) { return c.addAll(BASE); }).then(function () { return self.skipWaiting(); }));
