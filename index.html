@@ -36,6 +36,12 @@ input[type=text],input[type=date],input[type=number],input[type=url],select{widt
 .tg[data-k=quem] button.on{background:var(--t)}
 .tg[data-k=pag] button.on,.tg[data-k=div] button.on{background:var(--g)}
 .hide{display:none}
+.livre{margin-bottom:14px;padding:10px 14px;border:3px solid var(--g);border-radius:12px;background:var(--k2);text-align:center}
+.livre span{font-size:12px;color:var(--p)}
+.livre b{display:block;font-size:30px;color:var(--t);line-height:1.1}
+.livre b.neg{color:#ff6b5e}
+.livre small{display:block;font-size:12px;color:var(--p);opacity:.85}
+.tg[data-k=liv] button.on{background:var(--t)}
 .salvar{margin-top:18px;width:100%;padding:15px;border:3px solid #000;border-radius:12px;background:var(--o);color:#000;font:22px "Alfa Slab One",Georgia,serif;letter-spacing:1px;box-shadow:4px 4px 0 #000}
 .salvar:active{transform:translate(3px,3px);box-shadow:1px 1px 0 #000}
 #msg{margin-top:12px;min-height:22px;font-weight:700}
@@ -61,6 +67,10 @@ pre{white-space:pre-wrap;font-size:12px}
 <img src="panther.png" alt="">
 <div><h1>GASTOS</h1><p>Controle do cartão</p></div>
 </header>
+
+<section id="livre" class="livre hide">
+<span>Saldo livre para gastar</span><b id="lvRest">–</b><small id="lvInfo"></small>
+</section>
 
 <section class="stats">
 <div class="stat"><b id="sFat">–</b><span>Passar ao pai</span></div>
@@ -100,7 +110,8 @@ pre{white-space:pre-wrap;font-size:12px}
 <p class="dica">O app lança duas linhas: a sua parte (Meu) e a dela (Júlia). O cartão continua com o valor total.</p>
 </div>
 </div>
-
+<label class="l">Desconta do saldo livre?</label>
+<div class="tg" data-k="liv"><button type="button" data-v="Sim" class="on">Sim</button><button type="button" data-v="Não">Não</button></div>
 </div>
 <button class="salvar" id="salvar" type="button">SALVAR</button>
 <div id="msg"></div>
@@ -125,7 +136,7 @@ var URL_PADRAO = window.URL_GASTOS || "";
 var edicao = null, popT = null, avisou = false;
 
 var $ = function (id) { return document.getElementById(id); };
-var S = { tipo: "Diário", pag: "Cartão", quem: "Meu", div: "Cheio" };
+var S = { tipo: "Diário", pag: "Cartão", quem: "Meu", div: "Cheio", liv: "Sim" }, livManual = false;
 var brl = function (n) { return Number(n).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }); };
 function aviso(t, erro) { var m = $("msg"); m.textContent = t; m.className = erro ? "erro" : ""; }
 function guardar(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
@@ -136,6 +147,7 @@ function hoje() {
 }
 function urlApp() { return $("url").value.trim(); }
 
+$("cat").addEventListener("input", autoLiv);
 $("data").value = hoje();
 for (var i = 2; i <= 24; i++) { var o = document.createElement("option"); o.value = i; o.textContent = i + "x"; $("parc").appendChild(o); }
 $("parc").value = 2;
@@ -143,8 +155,14 @@ $("url").value = URL_PADRAO.indexOf("http") === 0 ? URL_PADRAO : ler("urlGastos"
 if (!urlApp()) $("cfg").open = true;
 $("url").addEventListener("change", function () { guardar("urlGastos", urlApp()); carregarResumo(); });
 
+function autoLiv() {
+  if (livManual) return;
+  S.liv = (/gasolina/i.test($("cat").value) || S.quem === "Pais") ? "Não" : "Sim";
+  marcarToggles();
+}
 function atualizar() {
   var pago = S.tipo === "Júlia pagou";
+  autoLiv();
   $("boxParc").classList.toggle("hide", S.tipo !== "Parcelado");
   $("boxDiv").classList.toggle("hide", S.quem !== "Júlia");
   $("boxVJ").classList.toggle("hide", !(S.quem === "Júlia" && S.div === "Valor" && !pago));
@@ -162,6 +180,7 @@ document.querySelectorAll(".tg").forEach(function (g) {
   g.querySelectorAll("button").forEach(function (b) {
     b.addEventListener("click", function () {
       S[g.getAttribute("data-k")] = b.getAttribute("data-v");
+      if (g.getAttribute("data-k") === "liv") livManual = true;
       g.querySelectorAll("button").forEach(function (x) { x.classList.toggle("on", x === b); });
       atualizar();
     });
@@ -172,6 +191,14 @@ function mostrarResumo(j) {
   $("sFat").textContent = brl(j.passar);
   $("sJul").textContent = brl(j.julia);
   $("sGas").textContent = brl(j.gasolina);
+  var L = j.livre;
+  $("livre").classList.toggle("hide", !L);
+  if (L) {
+    $("lvRest").textContent = brl(L.restante);
+    $("lvRest").classList.toggle("neg", L.restante < 0);
+    var dm = function (iso) { var q = String(iso).split("-"); return q[2] + "/" + q[1]; };
+    $("lvInfo").textContent = "Livre " + brl(L.inicial) + " − gasto " + brl(L.usado) + " · " + dm(L.de) + " a " + dm(L.ate);
+  }
 }
 function popup(msg) {
   var p = $("pop"); p.textContent = msg; p.classList.remove("hide");
@@ -252,7 +279,7 @@ function enviarFila() {
 }
 function limparForm() {
   $("cat").value = ""; $("desc").value = ""; $("valor").value = ""; $("vj").value = ""; $("ocr").textContent = "";
-  $("data").value = hoje(); edicao = null; $("salvar").textContent = "SALVAR";
+  $("data").value = hoje(); edicao = null; livManual = false; S.liv = "Sim"; autoLiv(); $("salvar").textContent = "SALVAR";
 }
 function guardarNaFila(entrada) {
   var lista = Array.isArray(entrada) ? entrada : [entrada], f = filaLer();
@@ -275,7 +302,8 @@ function enviar(forcar) {
       descricao: $("desc").value.trim() || (pago ? "Pagamento da Júlia" : ""),
       valor: valor, tipo: S.tipo, parcelas: S.tipo === "Parcelado" ? Number($("parc").value) : 1,
       pagamento: pago ? "Recebido" : S.pag, quem: pago ? "Júlia" : S.quem,
-      divisao: (!pago && S.quem === "Júlia") ? S.div : "", forcar: !!forcar
+      divisao: (!pago && S.quem === "Júlia") ? S.div : "", forcar: !!forcar,
+      livre: !pago && S.liv === "Sim"
     };
     for (var k in extra) e[k] = extra[k];
     return e;
@@ -288,7 +316,7 @@ function enviar(forcar) {
     if (edicao) { aviso("Para editar, use Valor cheio ou Dividir.", true); return; }
     var meu = Math.round((valor - vj) * 100) / 100;
     if (meu > 0) {
-      entradas = [nova({ valor: meu, quem: "Meu", divisao: "" }), nova({ valor: vj, quem: "Júlia", divisao: "Cheio", forcar: true })];
+      entradas = [nova({ valor: meu, quem: "Meu", divisao: "" }), nova({ valor: vj, quem: "Júlia", divisao: "Cheio", forcar: true, livre: false })];
     } else {
       entradas = [nova({ valor: vj, divisao: "Cheio" })];
     }
@@ -362,6 +390,7 @@ function carregarUltimos() {
 function editar(it) {
   edicao = it;
   S.tipo = it.tipo || "Diário"; S.pag = it.pagamento || "Cartão"; S.quem = it.quem || "Meu"; S.div = it.divisao || "Cheio";
+  S.liv = it.livre ? "Sim" : "Não"; livManual = true;
   marcarToggles(); atualizar();
   $("data").value = it.data; $("cat").value = it.categoria === "Pagamento" ? "" : it.categoria; $("desc").value = it.descricao || "";
   $("valor").value = it.valor; if (it.parcelas > 1) $("parc").value = it.parcelas;
